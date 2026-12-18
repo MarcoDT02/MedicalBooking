@@ -11,12 +11,13 @@ class UserLoginSchema(Schema):
 class AppointmentSchema(Schema):
     id = fields.Integer(dump_only=True)
     patient_id = fields.Integer(dump_only=True)
-    date = fields.String(
+    date = fields.Date(
         required=True,
-        validate=validate.Regexp(r'^\d{4}-\d{2}-\d{2}$', error="Date must be in YYYY-MM-DD format.")
+        error_messages={"invalid": "Date must be in YYYY-MM-DD format."}
     )
-    time = fields.String(
+    time = fields.Time(
         required=True,
-        validate=validate.Regexp(r'^\d{2}:\d{2}$', error="Time must be in HH:MM format (e.g., 14:30).")
+        format="%H:%M",
+        error_messages={"invalid": "Time must be in HH:MM format (e.g., 14:30)."}
     )
     notes = fields.String(validate=validate.Length(max=200))

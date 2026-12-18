@@ -92,6 +92,7 @@ def test_book_appointment_conflict_same_slot(client, auth_headers):
 
     assert response.status_code == 409
     assert data["error"] == "Conflict"
+    assert "The time 11:00 on 2026-06-15" in data["message"]
 
 
 def test_book_appointment_invalid_format(client, auth_headers):
@@ -104,6 +105,32 @@ def test_book_appointment_invalid_format(client, auth_headers):
 
     assert response.status_code == 400
     assert data["error"] == "Validation Error"
+
+
+def test_book_appointment_invalid_date(client, auth_headers):
+    response = client.post(
+        "/api/appointments",
+        json={"date": "2026-13-45", "time": "11:00"},
+        headers=auth_headers,
+    )
+    data = response.get_json()
+
+    assert response.status_code == 400
+    assert data["error"] == "Validation Error"
+    assert "date" in data["details"]
+
+
+def test_book_appointment_invalid_time(client, auth_headers):
+    response = client.post(
+        "/api/appointments",
+        json={"date": "2026-06-15", "time": "25:99"},
+        headers=auth_headers,
+    )
+    data = response.get_json()
+
+    assert response.status_code == 400
+    assert data["error"] == "Validation Error"
+    assert "time" in data["details"]
 
 
 def test_book_appointment_missing_token(client):
@@ -142,3 +169,56 @@ def test_get_my_appointments_isolated_per_user(client, auth_headers):
     assert res_patient1.get_json()["count"] == 1
     assert res_patient2.status_code == 200
     assert res_patient2.get_json()["count"] == 0
+
+
+def test_delete_own_appointment(client, auth_headers):
+    create_res = client.post(
+        "/api/appointments",
+        json={"date": "2026-06-22", "time": "15:00"},
+        headers=auth_headers,
+    )
+    appointment_id = create_res.get_json()["appointment"]["id"]
+
+    delete_res = client.delete(
+        f"/api/appointments/{appointment_id}", headers=auth_headers
+    )
+    assert delete_res.status_code == 200
+
+    get_res = client.get("/api/appointments", headers=auth_headers)
+    assert get_res.get_json()["count"] == 0
+
+    repeat_res = client.delete(
+        f"/api/appointments/{appointment_id}", headers=auth_headers
+    )
+    assert repeat_res.status_code == 404
+
+
+def test_delete_appointment_of_another_user(client, auth_headers):
+    create_res = client.post(
+        "/api/appointments",
+        json={"date": "2026-06-23", "time": "16:00"},
+        headers=auth_headers,
+    )
+    appointment_id = create_res.get_json()["appointment"]["id"]
+
+    client.post(
+        "/api/register",
+        json={"username": "patient2", "password": "password123"},
+    )
+    login_res = client.post(
+        "/api/login",
+        json={"username": "patient2", "password": "password123"},
+    )
+    patient2_token = login_res.get_json()["access_token"]
+    patient2_headers = {"Authorization": f"Bearer {patient2_token}"}
+
+    response = client.delete(
+        f"/api/appointments/{appointment_id}", headers=patient2_headers
+    )
+    data = response.get_json()
+
+    assert response.status_code == 404
+    assert data["error"] == "Not Found"
+
+    get_res = client.get("/api/appointments", headers=auth_headers)
+    assert get_res.get_json()["count"] == 1

@@ -17,6 +17,7 @@ def register_error_handlers(app, jwt=None):
 
     @app.errorhandler(Exception)
     def handle_unexpected_exception(err):
+        app.logger.exception(err)
         return jsonify({
             "error": "Internal Server Error",
             "message": "An unexpected error occurred. Please try again later."

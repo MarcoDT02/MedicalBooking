@@ -1,3 +1,4 @@
+from datetime import date, time
 import pytest
 from marshmallow import ValidationError
 from models import User
@@ -51,8 +52,8 @@ def test_appointment_schema_valid():
         "notes": "Routine checkup",
     })
 
-    assert data["date"] == "2026-05-20"
-    assert data["time"] == "14:30"
+    assert data["date"] == date(2026, 5, 20)
+    assert data["time"] == time(14, 30)
     assert data["notes"] == "Routine checkup"
 
 

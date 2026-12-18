@@ -56,7 +56,7 @@ def book_appointment():
         db.session.rollback()
         return jsonify({
             "error": "Conflict",
-            "message": f"The time {data['time']} on {data['date']} is already booked by someone else."
+            "message": f"The time {data['time']:%H:%M} on {data['date']} is already booked by someone else."
         }), 409
 
     return jsonify({
@@ -68,9 +68,25 @@ def book_appointment():
 @api_bp.route("/appointments", methods=["GET"])
 @jwt_required()
 def get_my_appointments():
-    current_user_id = get_jwt_identity()
+    current_user_id = int(get_jwt_identity())
     appointments = Appointment.query.filter_by(patient_id=current_user_id).all()
     return jsonify({
         "count": len(appointments),
         "appointments": appointments_list_schema.dump(appointments)
     }), 200
+
+
+@api_bp.route("/appointments/<int:appointment_id>", methods=["DELETE"])
+@jwt_required()
+def delete_appointment(appointment_id):
+    current_user_id = int(get_jwt_identity())
+    appointment = Appointment.query.filter_by(id=appointment_id, patient_id=current_user_id).first()
+    if not appointment:
+        return jsonify({
+            "error": "Not Found",
+            "message": f"Appointment with id {appointment_id} was not found."
+        }), 404
+
+    db.session.delete(appointment)
+    db.session.commit()
+    return jsonify({"message": "Appointment deleted successfully!"}), 200
